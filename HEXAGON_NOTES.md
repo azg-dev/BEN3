@@ -45,10 +45,25 @@ Hexagon portability notes (to confirm with an AI Hub compile report):
 - LayerNormalization, MatMul, Softmax, Conv, Resize are standard HTP ops on
   8 Gen 2/3.
 
+## AI Hub compile + on-device profile (2026-12-05)
+Compiled on Qualcomm AI Hub and profiled on hosted real devices (QNN DLC,
+HTP backend). LiteRT is not an option: "Lite RT does not support float16
+inputs". QNN DLC compiled cleanly on both targets, and in the profiled run
+every one of the 653 graph nodes executed on the NPU - zero CPU fallback,
+so the If/Erf/Cos/Sin worries above did not bite (fp16 throughout).
+
+| Device | Chip | Hexagon | Inference (512x512) | Warm load | Peak mem |
+| --- | --- | --- | --- | --- | --- |
+| Samsung Galaxy S24 (Android 14) | SM8650, 8 Gen 3 | HTP V75 | ~98 ms (~10 img/s) | 335 ms | ~0.9 GB |
+| Samsung Galaxy S23 (Android 13) | SM8550, 8 Gen 2 | HTP V73 | ~130 ms (~7.7 img/s) | 530 ms | ~0.5 GB |
+
+Jobs: 8gen3 compile jp8n2nlop / profile j5qn0njo5, 8gen2 compile jgk1v1jnp /
+profile jgld4dnm5 (workbench.aihub.qualcomm.com, account "Ash Lab" on the
+agent's email).
+
 ## Next steps
-1. Compile `ben3_generator_512.onnx` on Qualcomm AI Hub for SM8650 (8 Gen 3)
-   and SM8550 (8 Gen 2); read the per-op support report.
-2. Profile on a real device via AI Hub; compare against U2Net-Segmentation.
-3. If If/Erf/Cos/Sin block the HTP: rewrite GELU as tanh-approx, precompute
-   RoPE tables, re-export.
-4. Small Android demo app (camera roll image -> cutout) once the QNN blob runs.
+1. Small Android demo app (camera roll image -> cutout) wrapping the QNN DLC
+   via the QNN SDK or ONNX Runtime QNN EP.
+2. If quality at 512px disappoints, try 768px export (needs a bigger machine
+   than a 2 GB sandbox for the trace).
+3. Compare against Qualcomm's U2Net-Segmentation on the same device.
